@@ -461,8 +461,14 @@ function boot(){document.getElementById('lock-screen').style.display='none';docu
 if(sessionStorage.getItem('tcf_ok')==='1')setTimeout(boot,0);
 document.addEventListener('DOMContentLoaded',()=>document.getElementById('pw-input')?.focus());
 
-const HD={apikey:KEY_,'Authorization':'Bearer '+KEY_};
-async function rest(t,p){const r=await fetch(`${URL_}/rest/v1/${t}?${p}`,{headers:HD});if(!r.ok)throw new Error(`${r.status}`);return r.json();}
+// ── Edge Function — no raw data ever leaves the server ──
+async function fetchStats() {
+  const r = await fetch(`${URL_}/functions/v1/dashboard-stats?event_id=${EID}`, {
+    headers: { apikey: KEY_, 'Authorization': 'Bearer ' + KEY_ }
+  });
+  if (!r.ok) throw new Error(`Edge Function ${r.status}`);
+  return r.json();
+}
 
 /* Donut */
 const CH={};
@@ -550,55 +556,48 @@ function sessions(data){
 async function loadData(){
   const ri=document.getElementById('ri');ri.classList.add('spin');
   try{
-    const [rows,sess]=await Promise.all([
-      rest('registration_complete_summary',`event_id=eq.${EID}&select=registrant_id,created_at,employment_status,education_level,work_experience,industry,referral_source`),
-      rest('sessions',`event_id=eq.${EID}&select=id,name,capacity,booked,time_slot&order=id`)
+    const [stats, sess_ignored] = await Promise.all([
+      fetchStats(),
+      Promise.resolve([]) // sessions included in stats
     ]);
-    const total=rows.length;
-    let ci=0;try{const r=await rest('registrants',`event_id=eq.${EID}&select=check_in_at`);ci=r.filter(x=>x.check_in_at).length;}catch(_){}
 
-    const emp=rows.filter(r=>r.employment_status==='Employed').length;
-    const stu=rows.filter(r=>r.employment_status==='學生').length;
-    const une=rows.filter(r=>r.employment_status==='待業中').length;
+    const { total, checked_in, employment, education, referral, work_exp, industry, timeline: tl, sessions: sess } = stats;
+
     document.getElementById('mTotal').textContent=total;
-    document.getElementById('mCheckin').textContent=`報到 ${ci} 人`;
+    document.getElementById('mCheckin').textContent=`報到 ${checked_in} 人`;
+
+    const emp=employment['Employed']||0, stu=employment['學生']||0, une=employment['待業中']||0;
     document.getElementById('mEmployed').textContent=emp;document.getElementById('mEPct').textContent=`佔比 ${total?Math.round(emp/total*100):0}%`;
     document.getElementById('mStudent').textContent=stu;document.getElementById('mSPct').textContent=`佔比 ${total?Math.round(stu/total*100):0}%`;
     document.getElementById('mUnemp').textContent=une;document.getElementById('mUPct').textContent=`佔比 ${total?Math.round(une/total*100):0}%`;
 
     /* Employment */
-    const em={};rows.forEach(r=>{const k=r.employment_status||'其他';em[k]=(em[k]||0)+1;});
-    const eo=['Employed','學生','待業中'],ek=[...eo.filter(k=>em[k]),...Object.keys(em).filter(k=>!eo.includes(k)&&em[k])];
-    const ed={Employed:'在職','學生':'學生','待業中':'待業中'};
-    const{total:et,colors:ec}=donut('cEmp',ek.map(k=>ed[k]||k),ek.map(k=>em[k]),EMP_PAL,'dcEmp');
-    empLegend(ek.map(k=>ed[k]||k),ek.map(k=>em[k]),ec,et);
+    const eo=['Employed','學生','待業中'],ed={Employed:'在職','學生':'學生','待業中':'待業中'};
+    const ek=[...eo.filter(k=>employment[k]),...Object.keys(employment).filter(k=>!eo.includes(k)&&employment[k])];
+    const{total:et,colors:ec}=donut('cEmp',ek.map(k=>ed[k]||k),ek.map(k=>employment[k]),EMP_PAL,'dcEmp');
+    empLegend(ek.map(k=>ed[k]||k),ek.map(k=>employment[k]),ec,et);
 
     /* Education */
-    const edm={};rows.forEach(r=>{const k=r.education_level||'其他';edm[k]=(edm[k]||0)+1;});
-    const edo=['PhD','Master','Bachelor','高中職'],edk=[...edo.filter(k=>edm[k]),...Object.keys(edm).filter(k=>!edo.includes(k)&&edm[k])];
-    const{total:edt,colors:edc}=donut('cEdu',edk,edk.map(k=>edm[k]),EDU_PAL,'dcEdu');
-    legend('lEdu',edk,edk.map(k=>edm[k]),edc,edt);
+    const edo=['PhD','Master','Bachelor','高中職'],edk=[...edo.filter(k=>education[k]),...Object.keys(education).filter(k=>!edo.includes(k)&&education[k])];
+    const{total:edt,colors:edc}=donut('cEdu',edk,edk.map(k=>education[k]),EDU_PAL,'dcEdu');
+    legend('lEdu',edk,edk.map(k=>education[k]),edc,edt);
 
     /* Referral */
-    const rm={};rows.forEach(r=>{const k=r.referral_source||'其他';rm[k]=(rm[k]||0)+1;});
-    const re=Object.entries(rm).sort((a,b)=>b[1]-a[1]);
+    const re=Object.entries(referral).sort((a,b)=>b[1]-a[1]);
     const{total:rt,colors:rc}=donut('cRef',re.map(([k])=>k),re.map(([,v])=>v),REF_PAL,'dcRef');
     legend('lRef',re.map(([k])=>k),re.map(([,v])=>v),rc,rt);
 
-    /* Exp bars */
-    const xm={};rows.forEach(r=>{const k=r.work_experience||'其他';xm[k]=(xm[k]||0)+1;});
-    const xd=EXP_ORDER.filter(k=>xm[k]).map(k=>({l:EXP_LABEL[k]||k,c:xm[k]}));
+    /* Work exp bars */
+    const xd=EXP_ORDER.filter(k=>work_exp[k]).map(k=>({l:EXP_LABEL[k]||k,c:work_exp[k]}));
     bars('expBars',xd,xd.length?Math.max(...xd.map(d=>d.c)):1,'#ffb020','#ffd060');
 
     /* Industry bars */
-    const im={};rows.forEach(r=>{const k=r.industry||'其他';im[k]=(im[k]||0)+1;});
-    const id_=Object.entries(im).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([l,c])=>({l,c}));
+    const id_=Object.entries(industry).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([l,c])=>({l,c}));
     bars('indBars',id_,id_.length?id_[0].c:1,'#00e5ff','#60cfff');
 
-    /* Line */
-    const dm={};rows.forEach(r=>{const d=r.created_at?.slice(0,10);if(d)dm[d]=(dm[d]||0)+1;});
-    const tl=Object.entries(dm).sort((a,b)=>a[0].localeCompare(b[0]));
-    lineChart(tl.map(([d])=>d.slice(5)),tl.map(([,c])=>c));
+    /* Line chart */
+    const tlArr=Object.entries(tl).sort((a,b)=>a[0].localeCompare(b[0]));
+    lineChart(tlArr.map(([d])=>d.slice(5)),tlArr.map(([,c])=>c));
 
     sessions(sess);
     const now=new Date();
