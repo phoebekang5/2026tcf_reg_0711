@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>TCF 0711 · 報名 Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:   #1a2151;
+  --navy2:  #1e2760;
+  --navy3:  #243070;
+  --navy4:  #0d1535;
+
+  /* neon accents */
+  --neon-green: #39ff8a;
+  --neon-cyan:  #00e5ff;
+  --neon-lime:  #c8ff00;
+  --neon-amber: #ffb020;
+  --neon-coral: #ff4d6a;
+  --neon-purple:#b060ff;
+
+  /* glow */
+  --glow-green:  rgba(57,255,138,.28);
+  --glow-cyan:   rgba(0,229,255,.25);
+  --glow-lime:   rgba(200,255,0,.22);
+  --glow-amber:  rgba(255,176,32,.28);
+  --glow-coral:  rgba(255,77,106,.28);
+  --glow-purple: rgba(176,96,255,.28);
+
+  --text:   #e8f0fe;
+  --textd:  #8fa8c8;
+  --textdd: #4d6480;
+  --border: rgba(0,229,255,.15);
+  --border2:rgba(0,229,255,.07);
+
+  --font:  'Inter',-apple-system,sans-serif;
+  --fontja:'Noto Sans TC',sans-serif;
+  --mono:  'JetBrains Mono',monospace;
+  --r: 12px;
+}
+
+body{
+  background: var(--navy);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 10% 0%,  rgba(0,229,255,.06) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 90% 100%, rgba(57,255,138,.05) 0%, transparent 60%),
+    radial-gradient(circle, rgba(255,255,255,.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 30px 30px;
+  color:var(--text);
+  font-family:var(--font);
+  font-size:14px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+
+/* ── Lock ─────────────────────────────────────── */
+#lock-screen{
+  position:fixed;inset:0;
+  background:var(--navy4);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% 50%, rgba(0,229,255,.08) 0%,transparent 70%),
+    radial-gradient(circle,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:100% 100%,30px 30px;
+  display:flex;align-items:center;justify-content:center;z-index:999;
+}
+.lock-card{
+  width:380px;
+  background:rgba(30,39,96,.85);
+  border:1px solid rgba(0,229,255,.3);
+  border-radius:18px;padding:48px 40px 40px;text-align:center;
+  box-shadow:0 0 40px rgba(0,229,255,.12), inset 0 1px 0 rgba(255,255,255,.06);
+  position:relative;backdrop-filter:blur(12px);
+}
+.lock-card::before{
+  content:'';position:absolute;top:-1px;left:20%;right:20%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--neon-cyan),var(--neon-green),transparent);
+  border-radius:2px;box-shadow:0 0 12px var(--neon-cyan);
+}
+.lock-logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:28px;}
+.lock-logo-icon{
+  width:42px;height:42px;border-radius:10px;
+  background:linear-gradient(135deg,var(--neon-green),var(--neon-cyan));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 18px var(--glow-green);
+}
+.lock-logo-icon svg{width:22px;height:22px;}
+.lock-logo-name{font-size:20px;font-weight:800;color:var(--text);}
+.lock-card h2{font-size:19px;font-weight:700;margin-bottom:6px;font-family:var(--fontja);}
+.lock-card p{font-size:14px;color:var(--textd);margin-bottom:28px;}
+.lock-input{
+  width:100%;background:rgba(13,21,53,.8);
+  border:1px solid rgba(0,229,255,.25);
+  border-radius:9px;padding:13px 16px;color:var(--text);
+  font-family:var(--mono);font-size:15px;text-align:center;letter-spacing:.12em;
+  outline:none;margin-bottom:12px;transition:border-color .15s,box-shadow .15s;
+}
+.lock-input:focus{border-color:var(--neon-cyan);box-shadow:0 0 12px var(--glow-cyan);}
+.lock-input::placeholder{letter-spacing:0;color:var(--textdd);font-family:var(--font);}
+.lock-btn{
+  width:100%;
+  background:linear-gradient(90deg,var(--neon-green),var(--neon-cyan));
+  border:none;border-radius:9px;padding:13px;
+  color:var(--navy4);font-family:var(--font);font-size:14px;font-weight:800;
+  cursor:pointer;transition:opacity .15s;
+  box-shadow:0 0 20px var(--glow-green);letter-spacing:.03em;
+}
+.lock-btn:hover{opacity:.85;}
+.lock-error{font-size:13px;color:var(--neon-coral);margin-top:10px;min-height:20px;}
+
+/* ── Topbar ───────────────────────────────────── */
+.topbar{
+  background:rgba(13,21,53,.92);
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  height:56px;padding:0 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:10;
+  box-shadow:0 1px 0 rgba(0,229,255,.08), 0 4px 20px rgba(0,0,0,.3);
+}
+.tb-left{display:flex;align-items:center;gap:14px;}
+.tb-logo{display:flex;align-items:center;gap:8px;text-decoration:none;}
+.tb-logo-icon{
+  width:28px;height:28px;border-radius:7px;
+  background:linear-gradient(135deg,var(--neon-green),var(--neon-cyan));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 10px var(--glow-green);
+}
+.tb-logo-icon svg{width:15px;height:15px;}
+.tb-logo-name{font-size:15px;font-weight:800;color:var(--text);}
+.tb-sep{width:1px;height:18px;background:var(--border);}
+.tb-event{font-size:13px;font-weight:600;color:var(--textd);font-family:var(--fontja);}
+.live-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(57,255,138,.1);
+  border:1px solid rgba(57,255,138,.35);
+  border-radius:20px;padding:3px 11px;
+  font-size:11px;font-weight:700;
+  color:var(--neon-green);letter-spacing:.06em;
+  box-shadow:0 0 8px var(--glow-green);
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--neon-green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 var(--glow-green)}50%{box-shadow:0 0 0 5px transparent}}
+.tb-right{display:flex;align-items:center;gap:10px;}
+.last-updated{font-size:12px;color:var(--textdd);font-family:var(--mono);}
+.refresh-btn{
+  display:flex;align-items:center;gap:6px;
+  background:none;border:1px solid var(--border);
+  border-radius:7px;padding:6px 12px;
+  font-family:var(--font);font-size:12px;font-weight:600;
+  color:var(--textd);cursor:pointer;transition:.15s;
+}
+.refresh-btn:hover{border-color:var(--neon-cyan);color:var(--neon-cyan);box-shadow:0 0 8px var(--glow-cyan);}
+.spin{animation:spin .6s linear infinite;display:inline-block;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── Main ─────────────────────────────────────── */
+#dashboard{display:none;}
+.main{padding:22px 24px;max-width:1200px;margin:0 auto;}
+
+/* ── Metric cards ─────────────────────────────── */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+@media(max-width:800px){.metrics{grid-template-columns:repeat(2,1fr);}}
+.metric{
+  background:rgba(30,39,96,.7);
+  border:1px solid var(--border2);
+  border-radius:var(--r);
+  padding:20px 20px 16px;
+  position:relative;overflow:hidden;
+  transition:border-color .2s,box-shadow .2s;
+}
+.metric:hover{border-color:rgba(0,229,255,.3);box-shadow:0 0 20px rgba(0,229,255,.08);}
+/* top glow bar */
+.metric::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.m1::before{background:linear-gradient(90deg,var(--neon-green),var(--neon-cyan));box-shadow:0 0 12px var(--glow-green);}
+.m2::before{background:linear-gradient(90deg,var(--neon-lime),var(--neon-green));box-shadow:0 0 12px var(--glow-lime);}
+.m3::before{background:linear-gradient(90deg,var(--neon-cyan),#60cfff);box-shadow:0 0 12px var(--glow-cyan);}
+.m4::before{background:linear-gradient(90deg,var(--neon-amber),#ffd060);box-shadow:0 0 12px var(--glow-amber);}
+/* corner accent */
+.metric::after{
+  content:'';position:absolute;bottom:0;right:0;
+  width:60px;height:60px;
+  border-radius:50%;
+  opacity:.06;
+  background:radial-gradient(circle,currentColor,transparent);
+}
+.m1::after{color:var(--neon-green);}
+.m2::after{color:var(--neon-lime);}
+.m3::after{color:var(--neon-cyan);}
+.m4::after{color:var(--neon-amber);}
+
+.metric-label{font-size:11px;font-weight:700;color:var(--textdd);letter-spacing:.09em;text-transform:uppercase;margin-bottom:10px;}
+.metric-value{font-size:38px;font-weight:800;color:var(--text);line-height:1;letter-spacing:-.02em;font-family:var(--mono);}
+.metric-sub{font-size:13px;color:var(--textd);margin-top:8px;}
+.metric-badge{display:inline-flex;align-items:center;margin-top:10px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;}
+.badge-green{background:rgba(57,255,138,.12);color:var(--neon-green);border:1px solid rgba(57,255,138,.3);box-shadow:0 0 6px var(--glow-green);}
+
+/* ── Section label ────────────────────────────── */
+.sec{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--neon-cyan);margin-bottom:12px;margin-top:4px;
+  display:flex;align-items:center;gap:10px;
+}
+.sec::before{content:'';width:3px;height:12px;background:var(--neon-cyan);border-radius:2px;box-shadow:0 0 6px var(--glow-cyan);}
+.sec::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(0,229,255,.3),transparent);}
+
+/* ── Grid ─────────────────────────────────────── */
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+@media(max-width:860px){.grid-3,.grid-2{grid-template-columns:1fr;}}
+
+/* ── Card ─────────────────────────────────────── */
+.card{
+  background:rgba(30,39,96,.65);
+  border:1px solid var(--border2);
+  border-radius:var(--r);
+  padding:20px;
+  backdrop-filter:blur(4px);
+  transition:border-color .2s,box-shadow .2s;
+  position:relative;overflow:hidden;
+}
+/* subtle inner glow top-left corner */
+.card::before{
+  content:'';position:absolute;top:0;left:0;
+  width:80px;height:80px;
+  background:radial-gradient(circle at 0 0,rgba(0,229,255,.06),transparent 70%);
+  pointer-events:none;
+}
+.card:hover{border-color:rgba(0,229,255,.22);box-shadow:0 0 24px rgba(0,229,255,.06);}
+.card-title{
+  font-size:13px;font-weight:700;color:var(--text);
+  margin-bottom:16px;
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--fontja);
+}
+.ct-pip{width:3px;height:14px;border-radius:2px;flex-shrink:0;}
+
+/* ── Donut ────────────────────────────────────── */
+.donut-wrap{display:flex;flex-direction:column;align-items:center;gap:18px;}
+.donut-ring{position:relative;width:165px;height:165px;}
+.donut-ring canvas{width:165px!important;height:165px!important;}
+/* glow ring behind canvas */
+.donut-glow{
+  position:absolute;inset:16px;border-radius:50%;
+  box-shadow:0 0 24px var(--glow-cyan);
+  pointer-events:none;
+}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+.donut-num{font-size:28px;font-weight:800;color:var(--text);letter-spacing:-.02em;font-family:var(--mono);}
+.donut-unit{font-size:11px;color:var(--textdd);margin-top:2px;letter-spacing:.05em;text-transform:uppercase;}
+
+/* Employment legend — bars + big % */
+.emp-legend{width:100%;display:flex;flex-direction:column;gap:10px;}
+.emp-row{display:flex;align-items:center;gap:10px;}
+.emp-swatch{width:3px;border-radius:2px;flex-shrink:0;align-self:stretch;}
+.emp-body{flex:1;min-width:0;}
+.emp-name{font-size:13px;color:var(--textd);font-family:var(--fontja);margin-bottom:4px;}
+.emp-bar-track{background:rgba(255,255,255,.06);border-radius:3px;height:7px;overflow:hidden;margin-bottom:5px;}
+.emp-bar-fill{height:100%;border-radius:3px;transition:width .9s cubic-bezier(.4,0,.2,1);}
+.emp-stats{display:flex;align-items:baseline;gap:6px;}
+.emp-pct{font-size:22px;font-weight:800;line-height:1;font-family:var(--mono);}
+.emp-n{font-size:12px;color:var(--textdd);}
+
+/* Standard legend */
+.donut-legend{width:100%;display:flex;flex-direction:column;gap:9px;}
+.leg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.leg-l{display:flex;align-items:center;gap:8px;min-width:0;}
+.leg-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+.leg-name{font-size:13px;color:var(--textd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--fontja);}
+.leg-r{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.leg-pct{font-size:14px;font-weight:700;color:var(--text);font-family:var(--mono);}
+.leg-n{font-size:12px;color:var(--textdd);}
+
+/* ── Bar charts ───────────────────────────────── */
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:11px;}
+.bar-row:last-child{margin-bottom:0;}
+.bar-label{font-size:13px;color:var(--textd);width:120px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--fontja);}
+.bar-track{flex:1;background:rgba(255,255,255,.05);border-radius:3px;height:8px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;transition:width .85s cubic-bezier(.4,0,.2,1);}
+.bar-n{font-size:12px;font-weight:600;color:var(--textd);width:24px;text-align:right;font-family:var(--mono);}
+
+/* ── Line chart ───────────────────────────────── */
+.line-wrap{position:relative;width:100%;height:160px;}
+.line-wrap canvas{width:100%!important;height:160px!important;}
+
+/* ── Sessions ─────────────────────────────────── */
+.sess-row{
+  border:1px solid var(--border2);
+  border-radius:9px;padding:13px 15px;margin-bottom:8px;
+  transition:border-color .15s,box-shadow .15s;
+  position:relative;overflow:hidden;
+}
+.sess-row::before{content:'';position:absolute;top:0;left:0;bottom:0;width:2px;background:var(--neon-green);opacity:0;transition:opacity .15s;}
+.sess-row:last-child{margin-bottom:0;}
+.sess-row:hover{border-color:rgba(57,255,138,.25);box-shadow:0 0 12px rgba(57,255,138,.06);}
+.sess-row:hover::before{opacity:1;}
+.sess-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;line-height:1.4;font-family:var(--fontja);}
+.sess-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;}
+.sess-time{font-size:12px;font-weight:700;color:var(--neon-green);font-family:var(--mono);}
+.sess-count{font-size:12px;color:var(--textdd);font-family:var(--mono);}
+.sess-track{background:rgba(255,255,255,.06);border-radius:3px;height:5px;overflow:hidden;}
+.sess-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--neon-green),var(--neon-cyan));transition:width .8s;box-shadow:0 0 6px var(--glow-green);}
+.sess-coming{font-size:12px;color:var(--textdd);font-style:italic;}
+
+/* ── Footer ───────────────────────────────────── */
+.footer{text-align:center;padding:20px 0 32px;font-size:12px;color:var(--textdd);font-family:var(--mono);}
+.footer span{color:var(--neon-green);font-weight:600;}
+</style>
+</head>
+<body>
+
+<!-- Lock -->
+<div id="lock-screen">
+  <div class="lock-card">
+    <div class="lock-logo">
+      <div class="lock-logo-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0d1535" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
+      <div class="lock-logo-name">Cake</div>
+    </div>
+    <h2>TCF 0711 報名 Dashboard</h2>
+    <p>請輸入存取密碼以繼續</p>
+    <input class="lock-input" id="pw-input" type="password" placeholder="輸入密碼" onkeydown="if(event.key==='Enter')unlock()" autocomplete="current-password"/>
+    <button class="lock-btn" onclick="unlock()">進入 Dashboard</button>
+    <div class="lock-error" id="pw-error"></div>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+  <div class="topbar">
+    <div class="tb-left">
+      <a class="tb-logo" href="#">
+        <div class="tb-logo-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0d1535" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
+        <div class="tb-logo-name">Cake</div>
+      </a>
+      <div class="tb-sep"></div>
+      <div class="tb-event">TCF 0711 · 報名數據</div>
+      <div class="live-pill"><span class="live-dot"></span>LIVE</div>
+    </div>
+    <div class="tb-right">
+      <span class="last-updated" id="lastUpdated">—</span>
+      <button class="refresh-btn" onclick="loadData()"><span id="ri">↺</span> 重新整理</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Metrics -->
+    <div class="metrics">
+      <div class="metric m1">
+        <div class="metric-label">總報名人數</div>
+        <div class="metric-value" id="mTotal">—</div>
+        <div class="metric-badge badge-green" id="mCheckin">報到 — 人</div>
+      </div>
+      <div class="metric m2">
+        <div class="metric-label">在職人士</div>
+        <div class="metric-value" id="mEmployed">—</div>
+        <div class="metric-sub" id="mEPct">佔比 —%</div>
+      </div>
+      <div class="metric m3">
+        <div class="metric-label">學生</div>
+        <div class="metric-value" id="mStudent">—</div>
+        <div class="metric-sub" id="mSPct">佔比 —%</div>
+      </div>
+      <div class="metric m4">
+        <div class="metric-label">待業中</div>
+        <div class="metric-value" id="mUnemp">—</div>
+        <div class="metric-sub" id="mUPct">佔比 —%</div>
+      </div>
+    </div>
+
+    <!-- Donuts -->
+    <div class="sec">受眾輪廓</div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-green);box-shadow:0 0 6px var(--glow-green)"></div>就業狀態</div>
+        <div class="donut-wrap">
+          <div class="donut-ring">
+            <div class="donut-glow"></div>
+            <canvas id="cEmp" role="img" aria-label="就業狀態圓餅圖"></canvas>
+            <div class="donut-center"><div class="donut-num" id="dcEmp">—</div><div class="donut-unit">人</div></div>
+          </div>
+          <div class="emp-legend" id="lEmp"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-cyan);box-shadow:0 0 6px var(--glow-cyan)"></div>學歷分布</div>
+        <div class="donut-wrap">
+          <div class="donut-ring">
+            <div class="donut-glow" style="box-shadow:0 0 24px var(--glow-cyan)"></div>
+            <canvas id="cEdu" role="img" aria-label="學歷分布圓餅圖"></canvas>
+            <div class="donut-center"><div class="donut-num" id="dcEdu">—</div><div class="donut-unit">人</div></div>
+          </div>
+          <div class="donut-legend" id="lEdu"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-amber);box-shadow:0 0 6px var(--glow-amber)"></div>報名來源</div>
+        <div class="donut-wrap">
+          <div class="donut-ring">
+            <div class="donut-glow" style="box-shadow:0 0 24px var(--glow-amber)"></div>
+            <canvas id="cRef" role="img" aria-label="報名來源圓餅圖"></canvas>
+            <div class="donut-center"><div class="donut-num" id="dcRef">—</div><div class="donut-unit">人</div></div>
+          </div>
+          <div class="donut-legend" id="lRef"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bars -->
+    <div class="sec">職涯背景</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-amber);box-shadow:0 0 6px var(--glow-amber)"></div>工作年資</div>
+        <div id="expBars"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-cyan);box-shadow:0 0 6px var(--glow-cyan)"></div>產業分布（前 8）</div>
+        <div id="indBars"></div>
+      </div>
+    </div>
+
+    <!-- Line + Sessions -->
+    <div class="sec">活動資訊</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-lime);box-shadow:0 0 6px var(--glow-lime)"></div>每日報名趨勢</div>
+        <div class="line-wrap"><canvas id="cLine" role="img" aria-label="每日報名折線圖"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="ct-pip" style="background:var(--neon-green);box-shadow:0 0 6px var(--glow-green)"></div>場次報名狀況</div>
+        <div id="sessions"></div>
+      </div>
+    </div>
+
+    <div class="footer">TCF 0711 · cake-event-hub · 每 <span>30 秒</span>自動更新</div>
+  </div>
+</div>
+
+<script>
+const URL_='https://oasswvmjfxuirfqhnuyh.supabase.co';
+const KEY_='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hc3N3dm1qZnh1aXJmcWhudXloIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk2NTM1NzUsImV4cCI6MjA4NTIyOTU3NX0.K2Ph6ZHxLr8CuAqXL6r8OPZlCDX08WUh7IpReaOXlVg';
+const EID='tcf_0711';
+const PWASH='b3cddf7a103bb3a88721cb2c7d2b7cb8833b7a95d0a5dc00f3e28e02a99be5b7';
+
+const EXP_ORDER=['在學','_one','one_two','two_four','four_six','six_ten','ten_fifteen','fifteen_'];
+const EXP_LABEL={'在學':'在學中','_one':'1 年以下','one_two':'1–2 年','two_four':'2–4 年','four_six':'4–6 年','six_ten':'6–10 年','ten_fifteen':'10–15 年','fifteen_':'15 年以上'};
+
+/* Neon palettes — all highly distinct */
+const EMP_PAL = ['#39ff8a','#00e5ff','#ff4d6a','#b060ff','#ffb020'];
+const EDU_PAL = ['#ffb020','#00e5ff','#ff4d6a','#c8ff00','#b060ff'];
+const REF_PAL = ['#39ff8a','#c8ff00','#00e5ff','#ffb020','#b060ff','#ff4d6a','#06e6d4','#f472b6'];
+
+/* Lock */
+async function sha256(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function unlock(){const pw=document.getElementById('pw-input').value;if(await sha256(pw)===PWASH){sessionStorage.setItem('tcf_ok','1');boot();}else{document.getElementById('pw-error').textContent='密碼錯誤，請再試一次';document.getElementById('pw-input').value='';document.getElementById('pw-input').focus();}}
+function boot(){document.getElementById('lock-screen').style.display='none';document.getElementById('dashboard').style.display='block';loadData();startRT();setInterval(loadData,30000);}
+if(sessionStorage.getItem('tcf_ok')==='1')setTimeout(boot,0);
+document.addEventListener('DOMContentLoaded',()=>document.getElementById('pw-input')?.focus());
+
+const HD={apikey:KEY_,'Authorization':'Bearer '+KEY_};
+async function rest(t,p){const r=await fetch(`${URL_}/rest/v1/${t}?${p}`,{headers:HD});if(!r.ok)throw new Error(`${r.status}`);return r.json();}
+
+/* Donut */
+const CH={};
+function donut(id,labels,data,pal,cid){
+  const total=data.reduce((s,v)=>s+v,0);
+  document.getElementById(cid).textContent=total;
+  const colors=labels.map((_,i)=>pal[i%pal.length]);
+  if(CH[id]){CH[id].data.labels=labels;CH[id].data.datasets[0].data=data;CH[id].data.datasets[0].backgroundColor=colors;CH[id].update();}
+  else{CH[id]=new Chart(document.getElementById(id).getContext('2d'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:2,borderColor:'rgba(30,39,96,.9)',hoverOffset:8}]},
+    options:{responsive:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}：${c.parsed} 人 (${Math.round(c.parsed/total*100)}%)`}}}}
+  });}
+  return{total,colors};
+}
+
+/* Employment legend */
+function empLegend(labels,data,colors,total){
+  document.getElementById('lEmp').innerHTML=labels.map((lbl,i)=>{
+    const pct=total?Math.round(data[i]/total*100):0;
+    return`<div class="emp-row">
+      <div class="emp-swatch" style="background:${colors[i]};box-shadow:0 0 6px ${colors[i]}40;min-height:52px"></div>
+      <div class="emp-body">
+        <div class="emp-name">${lbl}</div>
+        <div class="emp-bar-track"><div class="emp-bar-fill" style="width:${pct}%;background:${colors[i]};box-shadow:0 0 8px ${colors[i]}60"></div></div>
+        <div class="emp-stats"><div class="emp-pct" style="color:${colors[i]};text-shadow:0 0 10px ${colors[i]}80">${pct}%</div><div class="emp-n">${data[i]} 人</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* Standard legend */
+function legend(lid,labels,data,colors,total){
+  document.getElementById(lid).innerHTML=labels.map((lbl,i)=>{
+    const pct=total?Math.round(data[i]/total*100):0;
+    return`<div class="leg-row"><div class="leg-l"><div class="leg-dot" style="background:${colors[i]};box-shadow:0 0 5px ${colors[i]}80"></div><div class="leg-name" title="${lbl}">${lbl}</div></div><div class="leg-r"><div class="leg-pct" style="color:${colors[i]}">${pct}%</div><div class="leg-n">${data[i]}</div></div></div>`;
+  }).join('');
+}
+
+/* Bar charts */
+function bars(id,data,max,c1,c2){
+  const el=document.getElementById(id);
+  if(!data.length){el.innerHTML='<div style="color:var(--textdd);font-size:13px;padding:4px 0">尚無資料</div>';return;}
+  el.innerHTML=data.map(d=>{const p=max?Math.round(d.c/max*100):0;return`<div class="bar-row"><div class="bar-label" title="${d.l}">${d.l}</div><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:linear-gradient(90deg,${c1},${c2});box-shadow:0 0 6px ${c1}60"></div></div><div class="bar-n">${d.c}</div></div>`;}).join('');
+}
+
+/* Line chart */
+function lineChart(dates,counts){
+  if(CH['line']){CH['line'].data.labels=dates;CH['line'].data.datasets[0].data=counts;CH['line'].update();}
+  else{
+    CH['line']=new Chart(document.getElementById('cLine').getContext('2d'),{
+      type:'line',
+      data:{labels:dates,datasets:[{
+        label:'報名人數',data:counts,
+        borderColor:'#39ff8a',borderWidth:2.5,
+        pointBackgroundColor:'#39ff8a',pointBorderColor:'#0d1535',pointBorderWidth:2,
+        pointRadius:5,pointHoverRadius:7,
+        fill:true,
+        backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,150);g.addColorStop(0,'rgba(57,255,138,.3)');g.addColorStop(1,'rgba(57,255,138,.01)');return g;},
+        tension:0.4
+      }]},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(13,21,53,.95)',borderColor:'rgba(57,255,138,.3)',borderWidth:1,titleColor:'#e8f0fe',bodyColor:'#8fa8c8',callbacks:{label:c=>` ${c.parsed.y} 人`}}},
+        scales:{
+          x:{grid:{color:'rgba(255,255,255,.04'},ticks:{color:'#4d6480',font:{size:12,family:'JetBrains Mono'}}},
+          y:{grid:{color:'rgba(255,255,255,.04'},ticks:{color:'#4d6480',font:{size:12,family:'JetBrains Mono'},precision:0},beginAtZero:true}
+        }
+      }
+    });
+  }
+}
+
+/* Sessions */
+function sessions(data){
+  document.getElementById('sessions').innerHTML=data.map(s=>{
+    const name=s.name.replace(/^\d{2}:\d{2}-\d{2}:\d{2}｜/,'');
+    const cap=s.capacity||0,bk=s.booked||0;
+    const pct=cap>0?Math.min(100,Math.round(bk/cap*100)):0;
+    return`<div class="sess-row"><div class="sess-name">${name}</div><div class="sess-meta"><span class="sess-time">${s.time_slot||''}</span>${cap===0?`<span class="sess-coming">即將公開</span>`:`<span class="sess-count">${bk} / ${cap} · ${pct}%</span>`}</div>${cap>0?`<div class="sess-track"><div class="sess-fill" style="width:${pct}%"></div></div>`:''}</div>`;
+  }).join('');
+}
+
+/* Main load */
+async function loadData(){
+  const ri=document.getElementById('ri');ri.classList.add('spin');
+  try{
+    const [rows,sess]=await Promise.all([
+      rest('registration_complete_summary',`event_id=eq.${EID}&select=registrant_id,created_at,employment_status,education_level,work_experience,industry,referral_source`),
+      rest('sessions',`event_id=eq.${EID}&select=id,name,capacity,booked,time_slot&order=id`)
+    ]);
+    const total=rows.length;
+    let ci=0;try{const r=await rest('registrants',`event_id=eq.${EID}&select=check_in_at`);ci=r.filter(x=>x.check_in_at).length;}catch(_){}
+
+    const emp=rows.filter(r=>r.employment_status==='Employed').length;
+    const stu=rows.filter(r=>r.employment_status==='學生').length;
+    const une=rows.filter(r=>r.employment_status==='待業中').length;
+    document.getElementById('mTotal').textContent=total;
+    document.getElementById('mCheckin').textContent=`報到 ${ci} 人`;
+    document.getElementById('mEmployed').textContent=emp;document.getElementById('mEPct').textContent=`佔比 ${total?Math.round(emp/total*100):0}%`;
+    document.getElementById('mStudent').textContent=stu;document.getElementById('mSPct').textContent=`佔比 ${total?Math.round(stu/total*100):0}%`;
+    document.getElementById('mUnemp').textContent=une;document.getElementById('mUPct').textContent=`佔比 ${total?Math.round(une/total*100):0}%`;
+
+    /* Employment */
+    const em={};rows.forEach(r=>{const k=r.employment_status||'其他';em[k]=(em[k]||0)+1;});
+    const eo=['Employed','學生','待業中'],ek=[...eo.filter(k=>em[k]),...Object.keys(em).filter(k=>!eo.includes(k)&&em[k])];
+    const ed={Employed:'在職','學生':'學生','待業中':'待業中'};
+    const{total:et,colors:ec}=donut('cEmp',ek.map(k=>ed[k]||k),ek.map(k=>em[k]),EMP_PAL,'dcEmp');
+    empLegend(ek.map(k=>ed[k]||k),ek.map(k=>em[k]),ec,et);
+
+    /* Education */
+    const edm={};rows.forEach(r=>{const k=r.education_level||'其他';edm[k]=(edm[k]||0)+1;});
+    const edo=['PhD','Master','Bachelor','高中職'],edk=[...edo.filter(k=>edm[k]),...Object.keys(edm).filter(k=>!edo.includes(k)&&edm[k])];
+    const{total:edt,colors:edc}=donut('cEdu',edk,edk.map(k=>edm[k]),EDU_PAL,'dcEdu');
+    legend('lEdu',edk,edk.map(k=>edm[k]),edc,edt);
+
+    /* Referral */
+    const rm={};rows.forEach(r=>{const k=r.referral_source||'其他';rm[k]=(rm[k]||0)+1;});
+    const re=Object.entries(rm).sort((a,b)=>b[1]-a[1]);
+    const{total:rt,colors:rc}=donut('cRef',re.map(([k])=>k),re.map(([,v])=>v),REF_PAL,'dcRef');
+    legend('lRef',re.map(([k])=>k),re.map(([,v])=>v),rc,rt);
+
+    /* Exp bars */
+    const xm={};rows.forEach(r=>{const k=r.work_experience||'其他';xm[k]=(xm[k]||0)+1;});
+    const xd=EXP_ORDER.filter(k=>xm[k]).map(k=>({l:EXP_LABEL[k]||k,c:xm[k]}));
+    bars('expBars',xd,xd.length?Math.max(...xd.map(d=>d.c)):1,'#ffb020','#ffd060');
+
+    /* Industry bars */
+    const im={};rows.forEach(r=>{const k=r.industry||'其他';im[k]=(im[k]||0)+1;});
+    const id_=Object.entries(im).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([l,c])=>({l,c}));
+    bars('indBars',id_,id_.length?id_[0].c:1,'#00e5ff','#60cfff');
+
+    /* Line */
+    const dm={};rows.forEach(r=>{const d=r.created_at?.slice(0,10);if(d)dm[d]=(dm[d]||0)+1;});
+    const tl=Object.entries(dm).sort((a,b)=>a[0].localeCompare(b[0]));
+    lineChart(tl.map(([d])=>d.slice(5)),tl.map(([,c])=>c));
+
+    sessions(sess);
+    const now=new Date();
+    document.getElementById('lastUpdated').textContent=`updated ${now.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+  }catch(e){console.error(e);document.getElementById('lastUpdated').textContent='載入失敗';}
+  finally{ri.classList.remove('spin');}
+}
+
+function startRT(){
+  const sb=window.supabase.createClient(URL_,KEY_);
+  sb.channel('tcf_0711').on('postgres_changes',{event:'*',schema:'public',table:'registrants',filter:`event_id=eq.${EID}`},loadData).subscribe();
+}
+</script>
+</body>
+</html>
